@@ -12,6 +12,7 @@ dependencies = [
   "confluent-kafka>=2.6,<3",
   "psycopg[binary]>=3.2,<4",
   "requests>=2.32,<3",
+  "pymongo>=4.10,<5",
 ]
 
 [project.optional-dependencies]

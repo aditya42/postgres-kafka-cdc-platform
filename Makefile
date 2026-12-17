@@ -25,7 +25,7 @@ build:
 	$(COMPOSE) build
 
 up:
-	$(COMPOSE) up -d --build postgres kafka schema-registry s3 s3-init connect
+	$(COMPOSE) up -d --build postgres kafka schema-registry s3 s3-init connect mongo
 	./scripts/bootstrap.sh
 
 bootstrap:
@@ -90,3 +90,10 @@ demo: seed
 
 logs:
 	$(COMPOSE) logs -f --tail=200 connect
+
+.PHONY: mongo-project quality
+mongo-project:
+	$(PYTHON) -m scripts.mongo_projection
+
+quality:
+	$(PYTHON) -m scripts.quality_report

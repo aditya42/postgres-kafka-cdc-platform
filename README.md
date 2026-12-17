@@ -180,3 +180,27 @@ For a real AWS deployment, replace the local services with RDS/Aurora PostgreSQL
 ## License
 
 MIT. Third-party images/connectors retain their own licenses.
+
+## PostgreSQL → MongoDB quality engineering
+
+On the disposable local Compose environment, `make up` starts MongoDB bound to
+localhost. After CDC catches up, run:
+
+```bash
+make reconcile
+make mongo-project
+make quality
+make integration
+```
+
+The Mongo projection is reconstructed **only from CDC/S3 records**, not PostgreSQL.
+It upserts business keys and removes deleted records. The independent quality gate
+compares PostgreSQL against Mongo and the CDC representation against Mongo:
+row/column mismatches, missing/unexpected keys, nulls, duplicates, schema drift and
+foreign-key relationships. Decimal values are compared exactly. Audit timestamp
+columns are intentionally excluded; `sales_channel` is an allowed additive field.
+The dashboard and discrepancy JSON are in `reports/`; historical reports accumulate
+in the S3 quality prefix. The gate exits nonzero on mismatch. Integration CI injects
+a corrupted amount and then restores the document to prove the gate detects it.
+Run against quiescent source data after ingestion catches up. The Mongo projection is
+a batch demo (not a transactional/continuous sink), and uses dedicated demo collections.

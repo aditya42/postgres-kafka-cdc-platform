@@ -8,6 +8,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import psycopg
+from psycopg import sql
 
 from cdc_platform.debezium import CDCEvent, parse_s3_record, rebuild_current_state
 from scripts.common import bucket, s3_client
@@ -41,7 +42,8 @@ def normalize_scalar(field: str, value: Any) -> Any:
 
 
 def canonicalize(table: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    fields = FIELDS[table]
+    fields = set(FIELDS[table]) | (set(row_field for row in rows for row_field in row)
+                                  - {"created_at", "updated_at"})
     canonical: list[dict[str, Any]] = []
     for row in rows:
         canonical.append(
@@ -65,8 +67,11 @@ def postgres_state(table: str) -> list[dict[str, Any]]:
         )
         existing = {row["column_name"] for row in cur.fetchall()}
         selected = [field for field in requested if field in existing]
-        columns = ", ".join(selected)
-        cur.execute(f"SELECT {columns} FROM public.{table} ORDER BY id")  # controlled allowlist
+        selected += sorted(existing - set(requested) - {"created_at", "updated_at"})
+        columns = sql.SQL(", ").join(map(sql.Identifier, selected))
+        cur.execute(sql.SQL("SELECT {} FROM public.{} ORDER BY id").format(
+            columns, sql.Identifier(table)
+        ))
         return canonicalize(table, [dict(row) for row in cur.fetchall()])
 
 
